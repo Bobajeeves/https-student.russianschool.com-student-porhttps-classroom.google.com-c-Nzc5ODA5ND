@@ -1,0 +1,208 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Block Blast</title>
+<style>
+    body {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        margin: 0;
+        background: #000;
+        color: #fff;
+        font-family: Helvetica, Arial, sans-serif;
+        flex-direction: column;
+    }
+    canvas {
+        background: #000;
+        display: block;
+    }
+    #message {
+        position: absolute;
+        top: 50%;
+        transform: translateY(-50%);
+        font-size: 36px;
+        text-align: center;
+        color: #fff;
+        display: none;
+    }
+    #restartBtn {
+        margin-top: 20px;
+        padding: 10px 20px;
+        font-size: 20px;
+        display: none;
+        cursor: pointer;
+    }
+</style>
+</head>
+<body>
+<canvas id="gameCanvas" width="480" height="320"></canvas>
+<div id="message">GAME OVER</div>
+<button id="restartBtn">Restart</button>
+
+<script>
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+const message = document.getElementById("message");
+const restartBtn = document.getElementById("restartBtn");
+
+// Game variables
+let ballRadius = 10, x, y, dx = 2, dy = -2;
+let paddleHeight = 10, paddleWidth = 75, paddleX;
+let rightPressed = false, leftPressed = false;
+let brickRowCount = 3, brickColumnCount = 5, brickWidth = 75, brickHeight = 20;
+let brickPadding = 10, brickOffsetTop = 30, brickOffsetLeft = 30;
+let bricks = [], score = 0;
+let gameOver = false;
+
+// Initialize game
+function initGame() {
+    x = canvas.width/2;
+    y = canvas.height-30;
+    paddleX = (canvas.width-paddleWidth)/2;
+    dx = 2; dy = -2;
+    score = 0;
+    gameOver = false;
+    message.style.display = "none";
+    restartBtn.style.display = "none";
+    
+    // bricks
+    bricks = [];
+    for(let c=0; c<brickColumnCount; c++) {
+        bricks[c] = [];
+        for(let r=0; r<brickRowCount; r++) {
+            bricks[c][r] = { x:0, y:0, status:1 };
+        }
+    }
+}
+
+initGame();
+
+// Event listeners
+document.addEventListener("keydown", e => {
+    if(e.key === "Right" || e.key === "ArrowRight") rightPressed = true;
+    if(e.key === "Left" || e.key === "ArrowLeft") leftPressed = true;
+});
+document.addEventListener("keyup", e => {
+    if(e.key === "Right" || e.key === "ArrowRight") rightPressed = false;
+    if(e.key === "Left" || e.key === "ArrowLeft") leftPressed = false;
+});
+restartBtn.addEventListener("click", initGame);
+
+// Collision detection
+function collisionDetection(){
+    for(let c=0; c<brickColumnCount; c++){
+        for(let r=0; r<brickRowCount; r++){
+            let b = bricks[c][r];
+            if(b.status === 1){
+                if(x > b.x && x < b.x + brickWidth && y > b.y && y < b.y + brickHeight){
+                    dy = -dy;
+                    b.status = 0;
+                    score++;
+                    if(score === brickRowCount*brickColumnCount){
+                        alert("YOU WIN!");
+                        initGame();
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Draw functions
+function drawBall(){
+    ctx.beginPath();
+    ctx.arc(x, y, ballRadius, 0, Math.PI*2);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.closePath();
+}
+
+function drawPaddle(){
+    ctx.beginPath();
+    let radius = 5;
+    ctx.moveTo(paddleX + radius, canvas.height-paddleHeight);
+    ctx.lineTo(paddleX + paddleWidth - radius, canvas.height-paddleHeight);
+    ctx.quadraticCurveTo(paddleX + paddleWidth, canvas.height-paddleHeight, paddleX + paddleWidth, canvas.height-paddleHeight + radius);
+    ctx.lineTo(paddleX + paddleWidth, canvas.height);
+    ctx.lineTo(paddleX, canvas.height);
+    ctx.lineTo(paddleX, canvas.height-paddleHeight + radius);
+    ctx.quadraticCurveTo(paddleX, canvas.height-paddleHeight, paddleX + radius, canvas.height-paddleHeight);
+    ctx.fillStyle = "#fff";
+    ctx.fill();
+    ctx.closePath();
+}
+
+function drawBricks(){
+    for(let c=0; c<brickColumnCount; c++){
+        for(let r=0; r<brickRowCount; r++){
+            if(bricks[c][r].status === 1){
+                let brickX = (c*(brickWidth+brickPadding))+brickOffsetLeft;
+                let brickY = (r*(brickHeight+brickPadding))+brickOffsetTop;
+                bricks[c][r].x = brickX;
+                bricks[c][r].y = brickY;
+                
+                ctx.beginPath();
+                let radius = 5;
+                ctx.moveTo(brickX + radius, brickY);
+                ctx.lineTo(brickX + brickWidth - radius, brickY);
+                ctx.quadraticCurveTo(brickX + brickWidth, brickY, brickX + brickWidth, brickY + radius);
+                ctx.lineTo(brickX + brickWidth, brickY + brickHeight - radius);
+                ctx.quadraticCurveTo(brickX + brickWidth, brickY + brickHeight, brickX + brickWidth - radius, brickY + brickHeight);
+                ctx.lineTo(brickX + radius, brickY + brickHeight);
+                ctx.quadraticCurveTo(brickX, brickY + brickHeight, brickX, brickY + brickHeight - radius);
+                ctx.lineTo(brickX, brickY + radius);
+                ctx.quadraticCurveTo(brickX, brickY, brickX + radius, brickY);
+                
+                ctx.fillStyle = "#fff";
+                ctx.fill();
+                ctx.closePath();
+            }
+        }
+    }
+}
+
+function drawScore(){
+    ctx.font = "16px Helvetica";
+    ctx.fillStyle = "#fff";
+    ctx.fillText("Score: "+score, 8, 20);
+}
+
+// Game loop
+function draw(){
+    if(gameOver) return; // stop game
+    
+    ctx.clearRect(0,0,canvas.width,canvas.height);
+    drawBricks();
+    drawBall();
+    drawPaddle();
+    drawScore();
+    collisionDetection();
+
+    // Bounce off walls
+    if(x + dx > canvas.width-ballRadius || x + dx < ballRadius) dx = -dx;
+    if(y + dy < ballRadius) dy = -dy;
+    else if(y + dy > canvas.height-ballRadius){
+        if(x > paddleX && x < paddleX + paddleWidth) dy = -dy;
+        else{
+            gameOver = true;
+            message.style.display = "block";
+            restartBtn.style.display = "block";
+        }
+    }
+
+    // Paddle movement
+    if(rightPressed && paddleX < canvas.width-paddleWidth) paddleX += 5;
+    if(leftPressed && paddleX > 0) paddleX -= 5;
+
+    x += dx;
+    y += dy;
+    requestAnimationFrame(draw);
+}
+
+draw();
+</script>
+</body>
+</html>
